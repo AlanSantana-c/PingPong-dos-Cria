@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ping Pong — Naruto: Shippuden</title>
+  <style>
+    :root{
+      --bg1: #F6E6C3; /* paper */
+      --n-orange: #FF7A00; /* Naruto orange */
+      --n-dark: #2b2b2b;
+      --accent: #FFD98A;
+      --glass: rgba(255,255,255,0.08);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+      background: linear-gradient(180deg, #0f1720 0%, #0b1420 60%), radial-gradient(circle at 10% 10%, rgba(255,122,0,0.06), transparent 10%);
+      color:#fff;
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+    }
+    .wrap{
+      width:100%;
+      max-width:960px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.15));
+      border-radius:12px;
+      padding:14px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    header{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      margin-bottom:12px;
+    }
+    .logo {
+      width:68px;height:68px;border-radius:8px;
+      background: linear-gradient(135deg, var(--n-orange), #ffb86b);
+      display:flex;align-items:center;justify-content:center;font-weight:800;color:#111;font-size:18px;
+      box-shadow: 0 6px 18px rgba(255,122,0,0.12);
+    }
+    h1{font-size:18px;margin:0}
+    p.subtitle{margin:0;color:rgba(255,255,255,0.6);font-size:13px}
+    .controls{display:flex;gap:8px;align-items:center;margin-left:auto}
+    .btn{
+      background:transparent;border:1px solid rgba(255,255,255,0.06);padding:6px 10px;border-radius:8px;color:#fff;cursor:pointer;font-weight:600;
+    }
+
+    /* Canvas container */
+    .game-area{display:flex;gap:12px;align-items:flex-start}
+    canvas{
+      background:
+        linear-gradient(180deg, rgba(0,0,0,0.12), rgba(0,0,0,0.28)),
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0 2px, transparent 2px 20px);
+      border-radius:8px;
+      display:block;
+      max-width:100%;
+      cursor: crosshair;
+    }
+    .sidebar{
+      width:220px;
+      color:rgba(255,255,255,0.92);
+    }
+    .panel{
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.12));
+      padding:10px;border-radius:10px;margin-bottom:10px;border:1px solid rgba(255,255,255,0.02);
+    }
+    .kbd{display:inline-block;padding:4px 8px;border-radius:6px;background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.03);font-weight:700}
+    .muted{opacity:0.8;font-size:13px;margin-top:6px}
+    footer{margin-top:10px;color:rgba(255,255,255,0.6);font-size:12px;text-align:center}
+    @media (max-width:880px){
+      .game-area{flex-direction:column;align-items:center}
+      .sidebar{width:100%}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">N:S</div>
+      <div>
+        <h1>Naruto: Shippuden Ping Pong</h1>
+        <p class="subtitle">Tema: shinobi — controle com mouse + WASD. Clique esquerdo para soltar a bola.</p>
+      </div>
+
+      <div class="controls">
+        <button id="btnRestart" class="btn">Reiniciar</button>
+        <div style="min-width:120px;text-align:right">
+          <div style="font-weight:800" id="score">Jogador 0 — 0 Bot</div>
+          <div style="font-size:12px;color:rgba(255,255,255,0.7)">Use o mouse para mover o boneco</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="game-area">
+      <canvas id="game" width="820" height="480"></canvas>
+
+      <div class="sidebar">
+        <div class="panel">
+          <strong>Controles</strong>
+          <div class="muted" style="margin-top:8px">
+            <div><span class="kbd">Mouse</span> — mover o boneco (paddle) verticalmente</div>
+            <div><span class="kbd">Clique esquerdo</span> — soltar / lançar a bola</div>
+            <div style="margin-top:6px"><span class="kbd">W A S D</span> — ajustar/impulsionar a bola (enquanto presa posiciona, depois aplica impulso)</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <strong>Objetivo</strong>
+          <p class="muted">Marque 7 pontos para vencer. O bot tenta rebater automaticamente.</p>
+        </div>
+
+        <div class="panel">
+          <strong>Dicas</strong>
+          <ul style="margin:6px 0 0 18px;color:rgba(255,255,255,0.9)">
+            <li>Segure o mouse sobre a área do jogo e mova o cursor.</li>
+            <li>Use W/S para ajustar altura da bola antes de lançar.</li>
+            <li>Use A/D para influenciar direção durante o jogo.</li>
+          </ul>
+        </div>
+
+        <footer>Feito com chakra ⚡ e HTML5 — tema Naruto: Shippuden</footer>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Canvas setup
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    // Game constants
+    const W = canvas.width, H = canvas.height;
+    const PADDLE_W = 18, PADDLE_H = 100;
+    const BOT_PADDLE_X = W - PADDLE_W - 10;
+    const PLAYER_PADDLE_X = 10;
+    const BALL_R = 10;
+    const SCORE_LIMIT = 7;
+    
+
+    // Game state
+    let player = { x: PLAYER_PADDLE_X, y: H/2 - PADDLE_H/2, w: PADDLE_W, h: PADDLE_H };
+    let bot = { x: BOT_PADDLE_X, y: H/2 - PADDLE_H/2, w: PADDLE_W, h: PADDLE_H, speed: 3.2 };
+    let ball = {
+      x: player.x + player.w + BALL_R + 6,
+      y: player.y + player.h/2,
+      vx: 0, vy: 0, r: BALL_R,
+      stuck: true // when stuck to player paddle until left click
+    };
+
+    let score = { player: 0, bot: 0 };
+    let mouse = { x: 0, y: H/2, down: false };
+    let keys = { w:false,a:false,s:false,d:false };
+    let paused = false;
+
+    // Utilities
+    function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+
+    // Events
+    canvas.addEventListener('mousemove', (e)=>{
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - rect.left;
+      mouse.y = e.clientY - rect.top;
+      // player paddle follows mouse vertically; keep inside bounds
+      player.y = clamp(mouse.y - player.h/2, 6, H - player.h - 6);
+      if(ball.stuck){
+        // if ball stuck, keep it positioned relative to paddle (allow small WASD offsets later)
+        ball.x = player.x + player.w + ball.r + 6;
+        ball.y = clamp(player.y + player.h/2 + ballOffsetY, ball.r + 6, H - ball.r - 6);
+      }
+    });
+
+    canvas.addEventListener('mousedown', (e)=>{
+      if(e.button === 0){ // left click releases ball
+        if(ball.stuck){
+          launchBall();
+        }
+        mouse.down = true;
+      }
+    });
+    canvas.addEventListener('mouseup', ()=>{ mouse.down = false });
+
+    window.addEventListener('keydown', (e)=>{
+      const k = e.key.toLowerCase();
+      if(k === 'w') keys.w = true;
+      if(k === 'a') keys.a = true;
+      if(k === 's') keys.s = true;
+      if(k === 'd') keys.d = true;
+      // space to reset stuck for quick testing
+      if(k === 'r'){ resetRound(); }
+    });
+    window.addEventListener('keyup', (e)=>{
+      const k = e.key.toLowerCase();
+      if(k === 'w') keys.w = false;
+      if(k === 'a') keys.a = false;
+      if(k === 's') keys.s = false;
+      if(k === 'd') keys.d = false;
+    });
+
+    document.getElementById('btnRestart').addEventListener('click', ()=>{
+      score.player = 0; score.bot = 0; updateScore(); resetRound();
+    });
+
+    // Ball offset while stuck (player can position it slightly with W/S)
+    let ballOffsetY = 0;
+
+    function launchBall(){
+      // launch with initial speed toward bot with slight random angle
+      ball.stuck = false;
+      const speed = 5.8;
+      const angle = (Math.random()*0.6 - 0.3); // radians offset
+      ball.vx = Math.cos(angle) * speed;
+      ball.vy = Math.sin(angle) * speed;
+      // ensure vx is positive (to the right)
+      if(ball.vx < 2) ball.vx = 2.5;
+    }
+
+    function resetRound(){
+      // place ball back on player paddle
+      ball.stuck = true;
+      ball.vx = 0; ball.vy = 0;
+      ball.x = player.x + player.w + ball.r + 6;
+      ball.y = player.y + player.h/2;
+      ballOffsetY = 0;
+    }
+
+    function scorePoint(who){
+      if(who === 'player') score.player++;
+      else score.bot++;
+      updateScore();
+      // slight pause
+      setTimeout(()=>{
+        if(score.player >= SCORE_LIMIT || score.bot >= SCORE_LIMIT){
+          // match finished
+          paused = true;
+          setTimeout(()=>{ alert(`${score.player>=SCORE_LIMIT ? 'Você venceu!' : 'Bot venceu!'}\nReinicie para jogar novamente.`); paused=false }, 50);
+        } else {
+          resetRound();
+        }
+      }, 250);
+    }
+
+    function updateScore(){
+      document.getElementById('score').textContent = `Jogador ${score.player} — ${score.bot} Bot`;
+    }
+
+    // physics and game loop
+    function step(){
+      if(paused) return;
+      // handle WASD effects
+      const impulse = 0.24; // small impulse when keys pressed
+      if(ball.stuck){
+        // while stuck, WASD change ballOffsetY or small x offset
+        if(keys.w) ballOffsetY -= 2.5;
+        if(keys.s) ballOffsetY += 2.5;
+        if(keys.a) { ball.x -= 1.8; } // allow slight horizontal shift
+        if(keys.d) { ball.x += 1.8; }
+        ballOffsetY = clamp(ballOffsetY, -player.h/2 + 8, player.h/2 - 8);
+        ball.y = clamp(player.y + player.h/2 + ballOffsetY, ball.r+6, H - ball.r - 6);
+      } else {
+        // apply continuous small impulses
+        if(keys.w) ball.vy -= impulse;
+        if(keys.s) ball.vy += impulse;
+        if(keys.a) ball.vx -= impulse;
+        if(keys.d) ball.vx += impulse;
+      }
+
+      if(!ball.stuck){
+        ball.x += ball.vx;
+        ball.y += ball.vy;
+
+        // collision with top/bottom
+        if(ball.y - ball.r <= 4){ ball.y = ball.r + 4; ball.vy *= -1; }
+        if(ball.y + ball.r >= H - 4){ ball.y = H - ball.r - 4; ball.vy *= -1; }
+
+        // collision with player paddle
+        if(ball.x - ball.r <= player.x + player.w && ball.x - ball.r > player.x - 8){
+          if(ball.y >= player.y && ball.y <= player.y + player.h){
+            // reflect with spin depending on where it hits
+            const rel = (ball.y - (player.y + player.h/2)) / (player.h/2); // -1..1
+            const speed = Math.hypot(ball.vx, ball.vy);
+            const angle = rel * 0.9; // tilt angle
+            ball.vx = Math.abs(Math.cos(angle)) * Math.max(3.5, speed) * 1.06; // push to the right
+            ball.vy = Math.sin(angle) * Math.max(2.0, speed);
+            ball.x = player.x + player.w + ball.r + 2;
+            // small audio feedback could be added
+          }
+        }
+
+        // collision with bot paddle
+        if(ball.x + ball.r >= bot.x && ball.x + ball.r < bot.x + bot.w + 8){
+          if(ball.y >= bot.y && ball.y <= bot.y + bot.h){
+            const rel = (ball.y - (bot.y + bot.h/2)) / (bot.h/2);
+            const speed = Math.hypot(ball.vx, ball.vy);
+            const angle = rel * 0.9;
+            ball.vx = -Math.abs(Math.cos(angle)) * Math.max(3.5, speed) * 1.04;
+            ball.vy = Math.sin(angle) * Math.max(2.0, speed);
+            ball.x = bot.x - ball.r - 2;
+          }
+        }
+
+        // scoring
+        if(ball.x < -30){ scorePoint('bot'); }
+        if(ball.x > W + 30){ scorePoint('player'); }
+
+        // clamp max speed
+        const maxSpeed = 12;
+        const sp = Math.hypot(ball.vx, ball.vy);
+        if(sp > maxSpeed){
+          ball.vx = (ball.vx / sp) * maxSpeed;
+          ball.vy = (ball.vy / sp) * maxSpeed;
+        }
+      } else {
+        // when stuck, ball follows player's paddle (handled on mousemove + WASD)
+      }
+
+      // bot AI: track ball Y with some delay and max speed; easier if ball moving toward bot
+      if(ball.x > W/4 && !ball.stuck){
+        // if ball is coming towards bot, be more aggressive
+        if(ball.vx > 0){
+          // more accurate
+          const target = clamp(ball.y - bot.h/2, 6, H - bot.h - 6);
+          const dy = target - bot.y;
+          bot.y += clamp(dy, -bot.speed*1.25, bot.speed*1.25);
+        } else {
+          // move back to center slowly
+          const center = H/2 - bot.h/2;
+          bot.y += clamp(center - bot.y, -bot.speed*0.8, bot.speed*0.8);
+        }
+      } else {
+        // idle follow center
+        const center = H/2 - bot.h/2;
+        bot.y += clamp(center - bot.y, -bot.speed*0.6, bot.speed*0.6);
+      }
+      bot.y = clamp(bot.y, 6, H - bot.h - 6);
+
+      draw();
+    }
+
+    // Draw everything
+    function draw(){
+      // background
+      ctx.clearRect(0,0,W,H);
+      // decorative Naruto swirl / header
+      // draw subtle orange top band
+      const grd = ctx.createLinearGradient(0,0,0,80);
+      grd.addColorStop(0, 'rgba(255,122,0,0.14)');
+      grd.addColorStop(1, 'rgba(255,122,0,0.02)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(0,0,W,80);
+
+      // center dividing dashed line
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.setLineDash([8,8]);
+      ctx.beginPath();
+      ctx.moveTo(W/2, 8);
+      ctx.lineTo(W/2, H-8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // paddles
+      // player (left)
+      drawPaddle(player, '#111', '#ffb86b'); // darker inner
+      // bot (right)
+      drawPaddle(bot, '#111', '#ffd98a');
+
+      // ball
+      drawBall();
+
+      // draw "boneco" sprite at left paddle (small ninja head following mouse)
+      drawPlayerCharacter();
+
+      // score and labels (Naruto styling)
+      ctx.fillStyle = '#ffd98a';
+      ctx.font = '700 18px Inter, Arial';
+      ctx.fillText('Naruto: Shippuden', W/2 - 90, 28);
+
+      // small legend for controls
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.font = '12px Inter, Arial';
+      ctx.fillText('W A S D → manipular bola / impulsos', 10, H - 12);
+    }
+
+    function drawPaddle(p, borderColor, fillColor){
+      // rounded rect
+      ctx.fillStyle = fillColor;
+      roundRect(ctx, p.x, p.y, p.w, p.h, 8, true, false);
+      // slight inner shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      roundRect(ctx, p.x+2, p.y + p.h*0.6, p.w-4, 6, 6, true, false);
+      // border
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+    }
+
+    function drawBall(){
+      // outer glow
+      const g = ctx.createRadialGradient(ball.x, ball.y, 2, ball.x, ball.y, 42);
+      g.addColorStop(0, 'rgba(255,140,40,0.28)');
+      g.addColorStop(1, 'rgba(255,140,40,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(ball.x, ball.y, 28, 0, Math.PI*2); ctx.fill();
+
+      // core
+      ctx.beginPath();
+      ctx.fillStyle = '#fff';
+      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,122,0,0.9)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    function drawPlayerCharacter(){
+      // draw a small "boneco" (head + band) near player's paddle center; it follows mouse y
+      const cx = player.x + player.w + 30;
+      const cy = clamp(mouse.y, player.y + 12, player.y + player.h - 12);
+
+      // head
+      ctx.beginPath();
+      ctx.fillStyle = '#FFD98A';
+      ctx.arc(cx, cy, 14, 0, Math.PI*2);
+      ctx.fill();
+
+      // band (symbolic)
+      ctx.fillStyle = '#2b2b2b';
+      ctx.fillRect(cx - 16, cy - 6, 32, 6);
+
+      // eyes (simple)
+      ctx.fillStyle = '#111';
+      ctx.fillRect(cx - 6, cy - 2, 4, 2);
+      ctx.fillRect(cx + 2, cy - 2, 4, 2);
+    }
+
+    function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+      if (typeof r === 'undefined') r = 5;
+      if (typeof r === 'number') r = {tl: r, tr: r, br: r, bl: r};
+      ctx.beginPath();
+      ctx.moveTo(x + r.tl, y);
+      ctx.lineTo(x + w - r.tr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r.tr);
+      ctx.lineTo(x + w, y + h - r.br);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r.br, y + h);
+      ctx.lineTo(x + r.bl, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r.bl);
+      ctx.lineTo(x, y + r.tl);
+      ctx.quadraticCurveTo(x, y, x + r.tl, y);
+      ctx.closePath();
+      if (fill) ctx.fill();
+      if (stroke) ctx.stroke();
+    }
+
+    // Main loop using requestAnimationFrame
+    let lastTime = performance.now();
+    function loop(t){
+      const dt = t - lastTime;
+      // step at fixed rate (we can do physics multiple times if dt large)
+      step();
+      lastTime = t;
+      requestAnimationFrame(loop);
+    }
+    // start
+    updateScore();
+    resetRound();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
